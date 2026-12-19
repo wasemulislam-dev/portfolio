@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  Wasemul Islam | Resume & Bio-data  (single-file portfolio)
+  ----------------------------------------------------------------------------
+  Stack     : HTML5 + CSS3 + vanilla JavaScript + jQuery 3.7.1 (CDN)
+  Hosting   : Works as-is on GitHub Pages. Save this file as "index.html" in
+              the repository root, then enable Settings > Pages.
+  Structure : 1. <head>   - meta tags, fonts, all CSS (screen + print)
+              2. <body>   - background orbs, 4 swipeable pages, dots, toast,
+                            hidden print sheet, hidden file inputs
+              3. <script> - data model, rendering, pager/swipe engine,
+                            contact editor, resume upload, JSON backup, print
+  Editing   : Default text lives in the DEFAULTS object near the top of the
+              script. Anything changed in the page (contact details, imported
+              JSON) is stored in the visitor's own browser (localStorage).
+  ============================================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wasemul Islam | Resume &amp; Bio-data</title>
+  <meta name="description" content="Resume and bio-data of Wasemul Islam, B.Tech Computer Science and Engineering student at Brindavan College (VTU), Bengaluru.">
+  <meta name="theme-color" content="#070709">
+  <!-- Disables the slide transition for the very first paint (removed again by the main script) -->
+  <script>document.documentElement.classList.add('boot');</script>
+
+  <!-- Fonts: Inter for text, Space Grotesk for headings -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ======================================================================
+       1. DESIGN TOKENS  (obsidian black + crimson red)
+       ====================================================================== */
+    :root {
+      --bg: #070709;
+      --ink: #ffffff;
+      --muted: #9b9ba4;
+      --faint: #6b6b75;
+      --red: #e50914;
+      --red-hot: #ff2a3c;
+      --red-deep: #8e0610;
+      --glass: rgba(20, 20, 26, 0.56);
+      --line: rgba(255, 255, 255, 0.09);
+      --line-red: rgba(229, 9, 20, 0.55);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);   /* soft ease-out: fast start, long gentle landing */
+      --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+      color-scheme: dark;
+    }
+
+    /* ======================================================================
+       2. BASE
+       ====================================================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); }
+    body {
+      font: 400 14px/1.55 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+    [hidden] { display: none !important; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    a { color: var(--red-hot); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--red-hot); outline-offset: 2px; }
+    [tabindex="-1"]:focus { outline: none; }
+
+    /* ======================================================================
+       3. BACKGROUND: pitch-black base, blurred crimson orbs, film grain
+       ====================================================================== */
+    .orbs { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+    /* Orbs are soft gradients (no CSS blur filter), which keeps animation light on phones */
+    .orb { position: absolute; border-radius: 50%; opacity: 0.5; will-change: transform; }
+    .o1 { width: 46vmax; height: 46vmax; left: -14vmax; top: -16vmax;
+          background: radial-gradient(circle, rgba(229, 9, 20, 0.9) 0%, rgba(229, 9, 20, 0.4) 35%, rgba(229, 9, 20, 0.12) 52%, transparent 68%);
+          animation: drift1 24s ease-in-out infinite alternate; }
+    .o2 { width: 40vmax; height: 40vmax; right: -14vmax; top: 30%;
+          background: radial-gradient(circle, rgba(142, 6, 16, 0.95) 0%, rgba(142, 6, 16, 0.42) 35%, rgba(142, 6, 16, 0.12) 52%, transparent 68%);
+          animation: drift2 28s ease-in-out infinite alternate; }
+    .o3 { width: 34vmax; height: 34vmax; left: 20%; bottom: -20vmax; opacity: 0.3;
+          background: radial-gradient(circle, rgba(255, 42, 60, 0.9) 0%, rgba(255, 42, 60, 0.4) 35%, rgba(255, 42, 60, 0.12) 52%, transparent 70%);
+          animation: drift1 32s ease-in-out infinite alternate-reverse; }
+    .orbs::before {            /* vignette */
+      content: ""; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, transparent 35%, rgba(0, 0, 0, 0.65) 100%);
+    }
+    .orbs::after {             /* fine grain for a realistic obsidian surface */
+      content: ""; position: absolute; inset: 0; opacity: 0.05;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    }
+    @keyframes drift1 { to { transform: translate3d(6vmax, 5vmax, 0) scale(1.08); } }
+    @keyframes drift2 { to { transform: translate3d(-6vmax, -4vmax, 0) scale(1.1); } }
+
+    /* ======================================================================
+       4. PAGE STAGE (swipeable full-screen pages)
+       ====================================================================== */
+    .stage { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+    .page {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding:
+        max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        calc(72px + env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      touch-action: pan-y;               /* vertical scroll stays native, horizontal is ours */
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      transition: transform 0.75s var(--ease), opacity 0.55s ease;
+    }
+    .stage.dragging .page { transition: none; }   /* follow the finger exactly while dragging */
+    html.boot .page { transition: none; }          /* no slide-in on first paint */
+
+    /* While pages are moving, pause the drifting orbs so the GPU only does one job */
+    html.moving .orb { animation-play-state: paused; }
+
+    /* Content of the incoming page rises in, one block after another */
+    .page.enter .card > * { animation: rise 0.7s var(--ease) both; }
+    .page.enter .card > :nth-child(2) { animation-delay: 0.05s; }
+    .page.enter .card > :nth-child(3) { animation-delay: 0.10s; }
+    .page.enter .card > :nth-child(4) { animation-delay: 0.15s; }
+    .page.enter .card > :nth-child(5) { animation-delay: 0.20s; }
+    .page.enter .card > :nth-child(6) { animation-delay: 0.25s; }
+    .page.enter .card > :nth-child(n+7) { animation-delay: 0.30s; }
+    @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
+
+    /* ======================================================================
+       5. GLASS CARD
+       ====================================================================== */
+    .card {
+      width: min(100%, 520px);
+      max-height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 1.1rem;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.07), var(--glass) 45%);
+      border: 1px solid var(--line);
+      border-radius: 1.4rem;
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 30px 60px -30px rgba(0, 0, 0, 0.9);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+    .card:hover {
+      border-color: var(--line-red);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                  0 30px 60px -30px rgba(0, 0, 0, 0.9),
+                  0 0 70px -20px rgba(229, 9, 20, 0.5);
+    }
+
+    /* ======================================================================
+       6. TYPOGRAPHY
+       ====================================================================== */
+    .label {
+      font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--red-hot);
+    }
+    h1, h2 { font-family: var(--display); letter-spacing: -0.02em; line-height: 1.12; }
+    h1 { font-size: clamp(1.75rem, 6vw, 2.3rem); font-weight: 700; }
+    h2 { font-size: 1.45rem; font-weight: 600; }
+    h3 { font-family: var(--display); font-size: 0.98rem; font-weight: 600; }
+    .lead { color: var(--muted); font-size: 0.93rem; }
+    .muted { color: var(--muted); }
+    .faint { color: var(--faint); }
+    .note { font-size: 0.74rem; color: var(--faint); }
+
+    /* ======================================================================
+       7. COMPONENTS: chips, lists, rows, sections
+       ====================================================================== */
+    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .chip {
+      padding: 0.22rem 0.7rem; border-radius: 999px; font-size: 0.76rem; font-weight: 500;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); color: #e9e9ee;
+    }
+    .chip.red { background: rgba(229, 9, 20, 0.14); border-color: rgba(229, 9, 20, 0.42); color: #ffd7da; }
+
+    .block { display: flex; flex-direction: column; gap: 0.5rem; }
+    .edu { padding-left: 0.9rem; border-left: 2px solid var(--line-red); display: flex; flex-direction: column; gap: 0.1rem; }
+    .edu .status { font-size: 0.72rem; color: var(--red-hot); font-weight: 600; letter-spacing: 0.04em; }
+
+    .ticks { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+    .ticks li { position: relative; padding-left: 1.1rem; color: #d7d7dd; font-size: 0.88rem; }
+    .ticks li::before {
+      content: ""; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px;
+      border-radius: 2px; background: var(--red-hot); box-shadow: 0 0 10px rgba(255, 42, 60, 0.8);
+    }
+
+    .rows { display: flex; flex-direction: column; }
+    .row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--line); align-items: baseline; }
+    .row:first-child { border-top: 0; }
+    .row .k { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+    .row .v { min-width: 0; overflow-wrap: anywhere; }
+    @media (max-width: 400px) { .row { grid-template-columns: 1fr; gap: 0.1rem; } }
+
+    .sect { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    .sect:first-of-type { border-top: 0; padding-top: 0; }
+    .sect-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+    /* ======================================================================
+       8. BUTTONS
+       ====================================================================== */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      padding: 0.62rem 1.1rem; border-radius: 999px; font-size: 0.84rem; font-weight: 600;
+      border: 1px solid var(--line); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0) scale(0.98); }
+    .btn-primary {
+      color: #fff; border-color: rgba(255, 120, 130, 0.45);
+      background: linear-gradient(135deg, var(--red-hot), var(--red) 55%, var(--red-deep));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px -10px rgba(229, 9, 20, 0.8);
+    }
+    .btn-primary:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 14px 34px -8px rgba(255, 42, 60, 0.85); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .btn-ghost:hover { border-color: var(--line-red); box-shadow: 0 0 26px -8px rgba(229, 9, 20, 0.6); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-top: auto; padding-top: 0.4rem; }
+    .nav-row .spacer { flex: 1; }
+    .link-btn { background: none; border: 0; padding: 0.1rem 0; font-size: 0.76rem; font-weight: 600; color: var(--red-hot); }
+    .link-btn:hover { text-decoration: underline; }
+
+    /* ======================================================================
+       9. FORM (contact editor) + FILE PREVIEW
+       ====================================================================== */
+    .form { display: grid; gap: 0.6rem; }
+    .field { display: grid; gap: 0.25rem; }
+    .field span { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+    .field input {
+      width: 100%; padding: 0.55rem 0.75rem; border-radius: 0.7rem; font: inherit; font-size: 0.86rem;
+      color: var(--ink); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line);
+    }
+    .field input::placeholder { color: var(--faint); }
+    .field input:focus { outline: none; border-color: var(--red-hot); box-shadow: 0 0 0 3px rgba(255, 42, 60, 0.2); }
+
+    .filebox { border: 1px solid var(--line); border-radius: 0.9rem; background: rgba(0, 0, 0, 0.28); padding: 0.7rem; display: grid; gap: 0.55rem; }
+    .filebox-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+    .fname { font-size: 0.8rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+    .fbtns { display: flex; gap: 0.8rem; }
+    .filebox-body iframe { width: 100%; height: 280px; border: 0; border-radius: 0.6rem; background: #fff; display: block; }
+    .filebox-body img { max-width: 100%; max-height: 280px; display: block; margin: 0 auto; border-radius: 0.6rem; }
+
+    /* ======================================================================
+       10. PAGINATION DOTS + TOAST
+       ====================================================================== */
+    .dots {
+      position: fixed; left: 50%; transform: translateX(-50%); z-index: 5;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      display: flex; align-items: center; gap: 0.55rem; padding: 0.6rem 0.85rem; border-radius: 999px;
+      background: rgba(12, 12, 16, 0.6); border: 1px solid var(--line);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    }
+    .dot {
+      position: relative; width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28); transition: width 0.35s var(--ease), background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .dot::after { content: ""; position: absolute; inset: -10px -4px; }   /* bigger touch target */
+    .dot:hover { background: rgba(255, 255, 255, 0.5); }
+    .dot.on { width: 22px; background: var(--red-hot); box-shadow: 0 0 12px rgba(255, 42, 60, 0.75); }
+
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; display: none;
+      bottom: calc(66px + env(safe-area-inset-bottom));
+      max-width: min(92vw, 420px); padding: 0.55rem 1rem; border-radius: 999px; font-size: 0.8rem; text-align: center;
+      background: rgba(20, 20, 26, 0.88); border: 1px solid var(--line-red);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      box-shadow: 0 0 40px -10px rgba(229, 9, 20, 0.6);
+    }
+
+    .hint { display: flex; align-items: center; gap: 0.5rem; font-size: 0.74rem; color: var(--faint); }
+    .hint i { display: inline-block; width: 18px; height: 2px; background: var(--red-hot); border-radius: 2px; animation: nudge 1.8s ease-in-out infinite; }
+    @keyframes nudge { 50% { transform: translateX(8px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb, .hint i { animation: none; }
+      .page { transition-duration: 0.01s; }
+      .page.enter .card > * { animation: none; }
+    }
+
+    /* ======================================================================
+       11. PRINT SHEET (used by "Download Resume (PDF)")
+       Hidden on screen. When printing, everything else is hidden and this
+       clean black-on-white layout is shown, so there is no glass or red glow.
+       ====================================================================== */
+    #print-sheet { display: none; }
+
+    @media print {
+      @page { size: A4; margin: 16mm; }
+      html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+      .orbs, .stage, .dots, .toast { display: none !important; }
+      #print-sheet { display: block; color: #111; font: 10.5pt/1.5 'Inter', Arial, Helvetica, sans-serif; }
+      #print-sheet h1 { font: 700 22pt/1.1 'Space Grotesk', Arial, sans-serif; color: #000; letter-spacing: -0.01em; }
+      #print-sheet .ps-sub { margin-top: 2pt; font-size: 11pt; color: #333; }
+      #print-sheet .ps-contact { margin-top: 4pt; font-size: 9.5pt; color: #444; }
+      #print-sheet h2 { margin: 14pt 0 5pt; padding-bottom: 2pt; font: 700 9.5pt/1.2 Arial, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #b30710; border-bottom: 1px solid #bbb; }
+      #print-sheet p, #print-sheet li { color: #111; }
+      #print-sheet ul { margin: 0; padding-left: 14pt; }
+      #print-sheet li { margin-bottom: 2pt; }
+      #print-sheet table { width: 100%; border-collapse: collapse; }
+      #print-sheet td { padding: 2pt 0; vertical-align: top; }
+      #print-sheet td:first-child { width: 38mm; color: #555; }
+      #print-sheet .ps-edu strong { display: block; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ======================================================================
+       BACKGROUND (decorative)
+       ====================================================================== -->
+  <div class="orbs" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+
+  <!-- ======================================================================
+       PAGES. Order matters: the pager uses DOM order.
+       Each button with data-go moves to another page ("next", "prev" or a
+       page name: intro | resume | bio | contact).
+       ====================================================================== -->
+  <main class="stage" id="stage">
+
+    <!-- PAGE 1 / INTRO -->
+    <section class="page" data-name="intro" aria-label="Introduction">
+      <article class="card">
+        <div class="label">Hello, I'm</div>
+        <h1 tabindex="-1" data-bind="profile.name"></h1>
+        <p class="muted" data-bind="profile.headline"></p>
+        <p class="lead" data-bind="profile.summary"></p>
+        <div class="chips">
+          <span class="chip red" data-bind="education.university"></span>
+          <span class="chip" data-bind="bio.currentLocation"></span>
+        </div>
+        <div class="hint"><i></i> Swipe or use the buttons to continue</div>
+        <div class="nav-row">
+          <button class="btn btn-primary" data-go="resume">View Resume &rarr;</button>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost" data-go="bio">Bio-data</button>
+          <button class="btn btn-ghost" data-go="contact">Contact</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- PAGE 2 / RESUME -->
+    <section class="page" data-name="resume" aria-label="Resume">
+      <article class="card">
+        <div class="label">Resume</div>
+        <h2 tabindex="-1">Education &amp; skills</h2>
+
+        <div class="block">
+          <h3>Education</h3>
+          <div class="edu">
+            <span class="status" data-bind="education.status"></span>
+            <strong data-bind="education.degree"></strong>
+            <span class="muted" data-bind="education.institute"></span>
+            <span class="faint" data-bind="education.university"></span>
+          </div>
+        </div>
+
+        <div class="block">
+          <h3>Skills</h3>
+          <div class="chips" id="skills-list"></div>
+        </div>
+
+        <div class="block">
+          <h3>Academic &amp; business highlights</h3>
+          <ul class="ticks" id="highlights-list"></ul>
+        </div>
+
+        <div class="nav-row">
+          <button class="btn btn-ghost" data-go="prev">&larr; Back</button>
+          <button class="btn btn-primary" data-go="next">Bio-data &rarr;</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- PAGE 3 / BIO-DATA -->
+    <section class="page" data-name="bio" aria-label="Bio-data">
+      <article class="card">
+        <div class="label">Bio-data</div>
+        <h2 tabindex="-1">Personal details</h2>
+
+        <div class="rows">
+          <div class="row"><span class="k">Full name</span><span class="v" data-bind="bio.fullName"></span></div>
+          <div class="row"><span class="k">Education</span><span class="v" data-bind="bio.education"></span></div>
+          <div class="row"><span class="k">Current address</span><span class="v" data-bind="bio.currentLocation"></span></div>
+          <div class="row"><span class="k">Permanent address</span><span class="v" data-bind="bio.permanentLocation"></span></div>
+          <div class="row"><span class="k">Languages</span><span class="v"><span class="chips" id="languages-list"></span></span></div>
+        </div>
+
+        <div class="nav-row">
+          <button class="btn btn-ghost" data-go="prev">&larr; Back</button>
+          <button class="btn btn-primary" data-go="next">Contact &rarr;</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- PAGE 4 / CONTACT & RESUME FILES -->
+    <section class="page" data-name="contact" aria-label="Contact and resume files">
+      <article class="card">
+        <div class="label">Contact &amp; files</div>
+        <h2 tabindex="-1">Get in touch</h2>
+
+        <!-- Contact details: view mode and edit mode -->
+        <div class="sect">
+          <div class="sect-head">
+            <h3>Contact</h3>
+            <button class="link-btn" id="contact-edit" type="button">Edit</button>
+          </div>
+          <div class="rows" id="contact-view"></div>
+          <form class="form" id="contact-form" hidden autocomplete="off">
+            <label class="field"><span>Email</span><input type="email" id="in-email" placeholder="name@example.com" maxlength="120"></label>
+            <label class="field"><span>Phone</span><input type="tel" id="in-phone" placeholder="+91 00000 00000" maxlength="30"></label>
+            <label class="field"><span>GitHub</span><input type="text" id="in-github" placeholder="github.com/your-name" maxlength="160"></label>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit">Save</button>
+              <button class="btn btn-ghost" type="button" id="contact-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Resume download (print to PDF) and custom upload -->
+        <div class="sect">
+          <h3>Resume files</h3>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-print" type="button">Download Resume (PDF)</button>
+            <button class="btn btn-ghost" id="btn-upload" type="button">Upload custom resume</button>
+          </div>
+          <p class="note">Download opens your print dialog. Choose &ldquo;Save as PDF&rdquo; as the destination. Uploads accept a PDF or an image.</p>
+
+          <div class="filebox" id="filebox" hidden>
+            <div class="filebox-head">
+              <span class="fname" id="fname"></span>
+              <span class="fbtns">
+                <button class="link-btn" id="f-download" type="button">Download</button>
+                <button class="link-btn" id="f-replace" type="button">Replace</button>
+                <button class="link-btn" id="f-remove" type="button">Remove</button>
+              </span>
+            </div>
+            <div class="filebox-body" id="fpreview"></div>
+            <p class="note" id="fnote"></p>
+          </div>
+        </div>
+
+        <!-- JSON backup / restore -->
+        <div class="sect">
+          <h3>Data backup</h3>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="btn-export" type="button">Export data (JSON)</button>
+            <button class="btn btn-ghost" id="btn-import" type="button">Import data (JSON)</button>
+          </div>
+          <p class="note">Saves or restores every resume, bio-data and contact text on this page.</p>
+        </div>
+
+        <div class="nav-row">
+          <button class="btn btn-ghost" data-go="prev">&larr; Back</button>
+          <button class="btn btn-primary" data-go="intro">Start over</button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Pagination dots (built by script) -->
+  <nav class="dots" id="dots" aria-label="Pages"></nav>
+
+  <!-- Feedback message -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Printable resume (filled by script, visible only in @media print) -->
+  <div id="print-sheet" aria-hidden="true"></div>
+
+  <!-- Hidden file pickers -->
+  <input type="file" id="file-resume" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" hidden>
+  <input type="file" id="file-json" accept="application/json,.json" hidden>
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+  <script>
+  (function ($) {
+    'use strict';
+
+    /* ====================================================================
+       1. DATA MODEL
+       Edit the defaults below to change the text shown on the site.
+       ==================================================================== */
+    var DATA_KEY = 'wi-portfolio:data:v1';
+    var FILE_KEY = 'wi-portfolio:resume-file:v1';
+
+    var DEFAULTS = {
+      profile: {
+        name: 'Wasemul Islam',
+        headline: 'B.Tech Computer Science student, 5th semester',
+        summary: 'I am a 5th semester B.Tech Computer Science student at Brindavan College (VTU), Bengaluru. I am learning web development and basic automation, and I help manage small online and offline ventures alongside my studies.'
+      },
+      education: {
+        degree: 'B.Tech in Computer Science and Engineering',
+        status: '5th Semester, ongoing',
+        institute: 'Brindavan College, Bengaluru',
+        university: 'Visvesvaraya Technological University (VTU)'
+      },
+      skills: [
+        'HTML', 'CSS', 'Basic JavaScript / jQuery', 'Basic automation', 'Small-scale business management'
+      ],
+      highlights: [
+        'Currently in the 5th semester of B.Tech CSE at VTU.',
+        'Building simple, responsive web pages with HTML, CSS and jQuery.',
+        'Setting up basic automation for small, repetitive daily tasks.',
+        'Handling day-to-day coordination, schedules and customer enquiries for small online and offline ventures.'
+      ],
+      bio: {
+        fullName: 'Wasemul Islam',
+        education: 'B.Tech CSE (5th Semester), Brindavan College, VTU',
+        currentLocation: 'Bengaluru, Karnataka, India',
+        permanentLocation: 'West Bengal, India',
+        languages: ['Bengali', 'English', 'Hindi']
+      },
+      contact: {
+        email: 'collegeuser38@gmail.com',
+        phone: '9093040805',
+        github: 'https://github.com/wasemulislam-dev'
+      }
+    };
+
+    var data = loadData();
+
+    /* ---------- helpers: cleaning untrusted text (imports, inputs) ---------- */
+    function clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function cleanStr(v) {
+      return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 600) : '';
+    }
+    function cleanList(a) { return a.map(cleanStr).filter(Boolean).slice(0, 30); }
+    function mergeSection(target, src) {
+      if (!src || typeof src !== 'object' || Array.isArray(src)) { return; }
+      Object.keys(target).forEach(function (k) {
+        if (Array.isArray(target[k])) {
+          if (Array.isArray(src[k])) { target[k] = cleanList(src[k]); }
+        } else if (typeof src[k] === 'string') {
+          target[k] = cleanStr(src[k]);
+        }
+      });
+    }
+    /* Builds a complete, safe data object from any input (unknown keys are ignored) */
+    function sanitize(src) {
+      var out = clone(DEFAULTS);
+      if (!src || typeof src !== 'object') { return out; }
+      ['profile', 'education', 'bio', 'contact'].forEach(function (s) { mergeSection(out[s], src[s]); });
+      ['skills', 'highlights'].forEach(function (s) { if (Array.isArray(src[s])) { out[s] = cleanList(src[s]); } });
+      return out;
+    }
+    function looksLikeData(src) {
+      return !!src && typeof src === 'object' &&
+        ['profile', 'education', 'bio', 'contact', 'skills', 'highlights'].some(function (k) { return k in src; });
+    }
+
+    /* ---------- storage (wrapped: private windows can block it) ---------- */
+    function loadData() {
+      try {
+        var raw = localStorage.getItem(DATA_KEY);
+        if (raw) { return sanitize(JSON.parse(raw)); }
+      } catch (e) { /* fall through to defaults */ }
+      return clone(DEFAULTS);
+    }
+    function saveData() {
+      try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); return true; }
+      catch (e) { return false; }
+    }
+
+    /* ====================================================================
+       2. RENDERING
+       Text is always inserted with .text() so imported JSON can never
+       inject HTML.
+       ==================================================================== */
+    function getPath(obj, path) {
+      return path.split('.').reduce(function (o, k) { return o ? o[k] : undefined; }, obj);
+    }
+
+    function fillList($el, items, cls) {
+      $el.empty();
+      items.forEach(function (t) { $el.append($(cls === 'li' ? '<li>' : '<span class="chip">').text(t)); });
+    }
+
+    /* Safe link builders for the contact rows */
+    function externalUrl(v) {
+      if (!v) { return null; }
+      var u = /^https?:\/\//i.test(v) ? v : 'https://' + v;
+      try { var p = new URL(u); return /^https?:$/.test(p.protocol) ? p.href : null; } catch (e) { return null; }
+    }
+    function contactValue(kind, v) {
+      if (!v) { return $('<span class="faint">').text('Not added yet'); }
+      var $a = $('<a>').text(v);
+      if (kind === 'email' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { return $a.attr('href', 'mailto:' + v); }
+      if (kind === 'phone' && /^[+\d\s()-]{5,}$/.test(v)) { return $a.attr('href', 'tel:' + v.replace(/[^\d+]/g, '')); }
+      if (kind === 'link') {
+        var url = externalUrl(v);
+        if (url) { return $a.attr({ href: url, target: '_blank', rel: 'noopener noreferrer' }); }
+      }
+      return $('<span>').text(v);   // not a valid link: show as plain text
+    }
+
+    function renderContact() {
+      var c = data.contact, $v = $('#contact-view').empty();
+      function row(k, $content) { $v.append($('<div class="row">').append($('<span class="k">').text(k), $('<span class="v">').append($content))); }
+      row('Location', $('<span>').text(data.bio.currentLocation));
+      row('Email', contactValue('email', c.email));
+      row('Phone', contactValue('phone', c.phone));
+      row('GitHub', contactValue('link', c.github));
+    }
+
+    /* Printable resume: plain white sheet used only by window.print() */
+    function renderPrintSheet() {
+      var d = data, $s = $('#print-sheet').empty();
+      function sec(title) { var $d = $('<section>'); $d.append($('<h2>').text(title)); $s.append($d); return $d; }
+      function table(rows) {
+        var $t = $('<table>');
+        rows.forEach(function (r) { if (r[1]) { $t.append($('<tr>').append($('<td>').text(r[0]), $('<td>').text(r[1]))); } });
+        return $t;
+      }
+      $s.append($('<h1>').text(d.profile.name));
+      $s.append($('<p class="ps-sub">').text(d.profile.headline));
+      var line = [d.bio.currentLocation, d.contact.email, d.contact.phone, d.contact.github].filter(Boolean).join('   |   ');
+      $s.append($('<p class="ps-contact">').text(line));
+
+      sec('Summary').append($('<p>').text(d.profile.summary));
+
+      var $edu = sec('Education').append($('<div class="ps-edu">').append(
+        $('<strong>').text(d.education.degree),
+        $('<span>').text(d.education.institute + ', ' + d.education.university),
+        $('<br>'),
+        $('<span>').text(d.education.status)
+      ));
+
+      sec('Skills').append($('<p>').text(d.skills.join('  |  ')));
+
+      var $ul = $('<ul>');
+      d.highlights.forEach(function (h) { $ul.append($('<li>').text(h)); });
+      sec('Academic & business highlights').append($ul);
+
+      sec('Bio-data').append(table([
+        ['Full name', d.bio.fullName],
+        ['Education', d.bio.education],
+        ['Current address', d.bio.currentLocation],
+        ['Permanent address', d.bio.permanentLocation],
+        ['Languages', d.bio.languages.join(', ')]
+      ]));
+    }
+
+    function render() {
+      $('[data-bind]').each(function () { $(this).text(getPath(data, $(this).attr('data-bind')) || ''); });
+      fillList($('#skills-list'), data.skills, 'chip');
+      fillList($('#highlights-list'), data.highlights, 'li');
+      fillList($('#languages-list'), data.bio.languages, 'chip');
+      renderContact();
+      renderPrintSheet();
+    }
+
+    /* ====================================================================
+       3. TOAST
+       ==================================================================== */
+    function toast(msg) { $('#toast').stop(true, true).text(msg).fadeIn(180).delay(2400).fadeOut(320); }
+
+    /* ====================================================================
+       4. PAGER: buttons, dots, keyboard, swipe, URL hash
+       Every page sits at translateX((index - current) * 100%). Changing
+       "current" slides pages in and fades them (CSS transition). While the
+       finger or mouse drags, the transition is switched off and the pages
+       follow the pointer.
+       ==================================================================== */
+    var $pages = $('.page');
+    var names = $pages.map(function () { return $(this).attr('data-name'); }).get();
+    var $dots = $('#dots');
+    var $stage = $('#stage');
+    var current = 0;
+    var stageW = 0;            // cached stage width (updated on resize)
+    var movingTimer = null;    // timer that ends the "moving" state
+    var rafPending = false;    // throttles drag updates to one per frame
+
+    /* Build the pagination dots */
+    names.forEach(function (n, i) {
+      $dots.append($('<button type="button" class="dot">').attr({ 'aria-label': 'Go to page ' + (i + 1) + ': ' + n, 'data-index': i }));
+    });
+
+    /* Position every page for the current index plus an optional drag offset */
+    function layout(dx) {
+      dx = dx || 0;
+      var w = stageW || $stage.width() || 1;
+      var atStart = current === 0 && dx > 0, atEnd = current === $pages.length - 1 && dx < 0;
+      if (atStart || atEnd) { dx *= 0.3; }                 // rubber-band resistance at the ends
+      var progress = Math.min(1, Math.abs(dx) / w);
+      var neighbour = current + (dx < 0 ? 1 : -1);
+
+      $pages.each(function (i) {
+        var opacity = 0, scale = 0.94;          // waiting pages sit slightly smaller, like a stack of cards
+        if (i === current) { opacity = 1 - progress * 0.75; scale = 1 - progress * 0.06; }
+        else if (i === neighbour && dx !== 0) { opacity = Math.min(1, progress * 1.4); scale = 0.94 + progress * 0.06; }
+        this.style.transform = 'translate3d(' + ((i - current) * w + dx) + 'px,0,0) scale(' + scale + ')';
+        this.style.opacity = opacity;
+        this.style.pointerEvents = i === current ? 'auto' : 'none';
+        this.inert = (i !== current);                         // hidden pages cannot be tabbed into
+        this.setAttribute('aria-hidden', i === current ? 'false' : 'true');
+      });
+    }
+
+    function paintDots() {
+      $dots.children().each(function (i) {
+        $(this).toggleClass('on', i === current).attr('aria-current', i === current ? 'page' : 'false');
+      });
+    }
+
+    function go(target, opts) {
+      opts = opts || {};
+      if (typeof target === 'string') {
+        if (target === 'next') { target = current + 1; }
+        else if (target === 'prev') { target = current - 1; }
+        else { target = names.indexOf(target); }
+      }
+      target = Math.max(0, Math.min($pages.length - 1, target));
+      var changed = target !== current;
+      current = target;
+      layout(0);
+      paintDots();
+      if (!changed) { return; }
+      $('html').addClass('moving');
+      clearTimeout(movingTimer);
+      movingTimer = setTimeout(function () { $('html').removeClass('moving'); }, 800);
+      $pages.removeClass('enter');
+      if (!opts.noEnter) { $pages.eq(current).addClass('enter'); }   // swipes already show the content, so skip the rise-in
+      if (!opts.silent) {
+        try { history.replaceState(null, '', '#' + names[current]); } catch (e) { /* ignore */ }
+      }
+      var $card = $pages.eq(current).find('.card');
+      $card.scrollTop(0);
+      setTimeout(function () {                              // move keyboard focus to the new page heading
+        var h = $card.find('h1, h2').first()[0];
+        if (h && !opts.silent) { h.focus({ preventScroll: true }); }
+      }, 350);
+    }
+
+    /* Buttons marked data-go="next | prev | <page name>" */
+    $(document).on('click', '[data-go]', function () { go($(this).attr('data-go')); });
+    $dots.on('click', '.dot', function () { go(+$(this).attr('data-index')); });
+
+    /* Keyboard arrows (ignored while typing in a field) */
+    $(document).on('keydown', function (e) {
+      if ($(e.target).is('input, textarea, select')) { return; }
+      if (e.key === 'ArrowRight') { go('next'); }
+      if (e.key === 'ArrowLeft') { go('prev'); }
+    });
+
+    /* ---------- swipe / drag (touch and mouse via Pointer Events) ---------- */
+    var tracking = false, dragging = false, startX = 0, startY = 0, startT = 0, dragX = 0, suppressClick = false;
+
+    $stage.on('pointerdown', function (e) {
+      var ev = e.originalEvent;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) { return; }
+      if ($(e.target).closest('input, textarea, select, iframe, label').length) { return; }   // never hijack form use
+      tracking = true; dragging = false;
+      startX = ev.clientX; startY = ev.clientY; startT = Date.now(); dragX = 0;
+    });
+
+    $(document).on('pointermove', function (e) {
+      if (!tracking) { return; }
+      var ev = e.originalEvent, mx = ev.clientX - startX, my = ev.clientY - startY;
+      if (!dragging) {
+        if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) {        // clearly horizontal: start swiping
+          dragging = true; $stage.addClass('dragging'); $('body').addClass('is-dragging'); $('html').addClass('moving');
+        } else if (Math.abs(my) > 10) { tracking = false; return; }          // vertical: let the card scroll
+        else { return; }
+      }
+      dragX = mx;
+      if (!rafPending) {                                                     // at most one layout per frame
+        rafPending = true;
+        requestAnimationFrame(function () { rafPending = false; if (dragging) { layout(dragX); } });
+      }
+    });
+
+    function endDrag() {
+      if (!tracking) { return; }
+      tracking = false;
+      if (!dragging) { return; }
+      dragging = false;
+      $stage.removeClass('dragging'); $('body').removeClass('is-dragging');
+
+      var w = $stage.width() || 1, dt = Math.max(1, Date.now() - startT);
+      var velocity = Math.abs(dragX) / dt;                                   // px per ms
+      var passed = Math.abs(dragX) > Math.min(90, w * 0.18) || (velocity > 0.5 && Math.abs(dragX) > 30);
+      suppressClick = true; setTimeout(function () { suppressClick = false; }, 60);   // a drag must not trigger a click
+
+      clearTimeout(movingTimer);
+      movingTimer = setTimeout(function () { $('html').removeClass('moving'); }, 800);
+      if (passed) { go(dragX < 0 ? current + 1 : current - 1, { noEnter: true }); } else { layout(0); }
+    }
+    $(document).on('pointerup pointercancel', endDrag);
+    document.addEventListener('click', function (e) {                        // capture phase
+      if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
+    $(window).on('resize', function () { stageW = $stage.width(); layout(0); });
+
+    /* ====================================================================
+       5. CONTACT EDITOR
+       ==================================================================== */
+    function openContactForm(open) {
+      $('#contact-view').prop('hidden', open);
+      $('#contact-form').prop('hidden', !open);
+      $('#contact-edit').prop('hidden', open);
+      if (open) {
+        $('#in-email').val(data.contact.email); $('#in-phone').val(data.contact.phone);
+        $('#in-github').val(data.contact.github);
+        $('#in-email').trigger('focus');
+      }
+    }
+    $('#contact-edit').on('click', function () { openContactForm(true); });
+    $('#contact-cancel').on('click', function () { openContactForm(false); });
+    $('#contact-form').on('submit', function (e) {
+      e.preventDefault();
+      data.contact = {
+        email: cleanStr($('#in-email').val()), phone: cleanStr($('#in-phone').val()),
+        github: cleanStr($('#in-github').val())
+      };
+      var ok = saveData();
+      render(); openContactForm(false);
+      toast(ok ? 'Contact details saved' : 'Saved for this visit only (browser storage is blocked)');
+    });
+
+    /* ====================================================================
+       6. DOWNLOAD RESUME (PDF) via the browser print dialog
+       ==================================================================== */
+    $('#btn-print').on('click', function () { renderPrintSheet(); window.print(); });
+
+    /* ====================================================================
+       7. CUSTOM RESUME UPLOAD / PREVIEW / DOWNLOAD / REPLACE / REMOVE
+       The file is read with FileReader, turned into a Blob URL for the
+       preview, and (when small enough) kept in localStorage.
+       ==================================================================== */
+    var MAX_BYTES = 10 * 1024 * 1024;
+    var ALLOWED = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/;
+    var resumeFile = null;   // { name, type, url }
+
+    function dataUrlToBlob(dataUrl) {
+      var parts = dataUrl.split(','), mime = (parts[0].match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+      var bin = atob(parts[1]), buf = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) { buf[i] = bin.charCodeAt(i); }
+      return new Blob([buf], { type: mime });
+    }
+
+    function showResumeFile(name, type, blob, note) {
+      if (resumeFile) { URL.revokeObjectURL(resumeFile.url); }
+      resumeFile = { name: name, type: type, url: URL.createObjectURL(blob) };
+      var $p = $('#fpreview').empty();
+      if (type === 'application/pdf') {
+        $p.append($('<iframe>').attr({ src: resumeFile.url, title: 'Uploaded resume preview' }));
+      } else {
+        $p.append($('<img>').attr({ src: resumeFile.url, alt: 'Uploaded resume preview' }));
+      }
+      $('#fname').text(name);
+      $('#fnote').text(note || '');
+      $('#filebox').prop('hidden', false);
+    }
+
+    function clearResumeFile() {
+      if (resumeFile) { URL.revokeObjectURL(resumeFile.url); }
+      resumeFile = null;
+      $('#fpreview').empty(); $('#filebox').prop('hidden', true);
+      try { localStorage.removeItem(FILE_KEY); } catch (e) { /* ignore */ }
+    }
+
+    $('#btn-upload, #f-replace').on('click', function () { $('#file-resume').val('').trigger('click'); });
+
+    $('#file-resume').on('change', function () {
+      var file = this.files && this.files[0];
+      if (!file) { return; }
+      if (!ALLOWED.test(file.type)) { toast('Please choose a PDF or an image (PNG, JPG, WebP, GIF)'); return; }
+      if (file.size > MAX_BYTES) { toast('File is too large (limit 10 MB)'); return; }
+
+      var reader = new FileReader();
+      reader.onload = function () {
+        var saved = true;
+        try { localStorage.setItem(FILE_KEY, JSON.stringify({ name: file.name, type: file.type, dataUrl: reader.result })); }
+        catch (e) { saved = false; }                      // too big for browser storage: keep for this visit only
+        showResumeFile(file.name, file.type, dataUrlToBlob(reader.result),
+          saved ? 'Saved in this browser. Download or replace it anytime.' : 'Too large to keep in this browser, so it stays only until you close the page. Download it to keep a copy.');
+        toast('Resume uploaded');
+      };
+      reader.onerror = function () { toast('Could not read that file'); };
+      reader.readAsDataURL(file);
+    });
+
+    $('#f-download').on('click', function () {
+      if (!resumeFile) { return; }
+      var a = document.createElement('a');
+      a.href = resumeFile.url; a.download = resumeFile.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+    $('#f-remove').on('click', function () { clearResumeFile(); toast('Uploaded resume removed'); });
+
+    /* Restore a previously uploaded file on load */
+    (function restoreFile() {
+      try {
+        var raw = localStorage.getItem(FILE_KEY);
+        if (!raw) { return; }
+        var f = JSON.parse(raw);
+        if (f && ALLOWED.test(f.type) && typeof f.dataUrl === 'string') {
+          showResumeFile(String(f.name || 'resume'), f.type, dataUrlToBlob(f.dataUrl), 'Saved in this browser. Download or replace it anytime.');
+        }
+      } catch (e) { /* ignore corrupt storage */ }
+    })();
+
+    /* ====================================================================
+       8. JSON EXPORT / IMPORT (text data only)
+       ==================================================================== */
+    function downloadBlob(blob, filename) {
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    $('#btn-export').on('click', function () {
+      var payload = { app: 'wasemul-islam-portfolio', version: 1, exportedAt: new Date().toISOString(), data: data };
+      downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'wasemul-islam-resume-data.json');
+      toast('Data exported');
+    });
+
+    $('#btn-import').on('click', function () { $('#file-json').val('').trigger('click'); });
+
+    $('#file-json').on('change', function () {
+      var file = this.files && this.files[0];
+      if (!file) { return; }
+      if (file.size > 1024 * 1024) { toast('That file is too large for a data backup'); return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var parsed = JSON.parse(reader.result);
+          var src = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;   // accepts wrapped or plain
+          if (!looksLikeData(src)) { throw new Error('shape'); }
+          data = sanitize(src);
+          var ok = saveData();
+          render();
+          toast(ok ? 'Data imported' : 'Imported for this visit only (browser storage is blocked)');
+        } catch (err) {
+          toast('That file is not valid resume data');
+        }
+      };
+      reader.onerror = function () { toast('Could not read that file'); };
+      reader.readAsText(file);
+    });
+
+    /* ====================================================================
+       9. START UP
+       ==================================================================== */
+    render();
+    var startName = (location.hash || '').replace('#', '');
+    if (names.indexOf(startName) > 0) { current = names.indexOf(startName); }
+    stageW = $stage.width();
+    $pages.eq(current).addClass('enter');
+    layout(0);
+    paintDots();
+    $(window).on('hashchange', function () {                // browser back/forward and manual hash edits
+      var i = names.indexOf((location.hash || '').replace('#', ''));
+      if (i > -1) { go(i, { silent: true }); }
+    });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { $('html').removeClass('boot'); }); });
+  })(jQuery);
+  </script>
+</body>
+</html>
